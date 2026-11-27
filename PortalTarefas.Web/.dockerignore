@@ -1,0 +1,14 @@
+**/bin/
+**/obj/
+**/node_modules/
+.vs/
+.git/
+.env
+.env.*
+secrets/
+**/secrets/
+*.pfx
+*.key
+*.pem
+*.user
+*.suo

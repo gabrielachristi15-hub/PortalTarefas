@@ -1,0 +1,79 @@
+﻿name: CI - PortalTarefas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      simular_falha:
+        description: "Ativar falha deliberada para testar o bloqueio da publicação"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: PortalTarefas.Frontend/package-lock.json
+
+      - name: Restaurar dependencias .NET
+        run: dotnet restore PortalTarefas.Tests/PortalTarefas.Tests.csproj
+
+      - name: Compilar back-end e testes
+        run: dotnet build PortalTarefas.Tests/PortalTarefas.Tests.csproj --configuration Release --no-restore
+
+      - name: Executar testes automatizados
+        env:
+          SIMULAR_FALHA_TESTE: ${{ inputs.simular_falha }}
+        run: dotnet test PortalTarefas.Tests/PortalTarefas.Tests.csproj --configuration Release --no-build --no-restore --logger "trx;LogFileName=results.trx"
+
+      - name: Instalar dependencias do front-end
+        working-directory: PortalTarefas.Frontend
+        run: npm ci
+
+      - name: Verificar codigo do front-end
+        working-directory: PortalTarefas.Frontend
+        run: npm run lint
+
+      - name: Compilar front-end
+        working-directory: PortalTarefas.Frontend
+        run: npm run build
+
+      - name: Construir imagem Docker
+        run: docker build -t portaltarefas-api:${{ github.sha }} ./PortalTarefas.Web
+
+      - name: Preparar artefatos
+        run: |
+          mkdir -p artifacts
+          docker save portaltarefas-api:${{ github.sha }} -o artifacts/portaltarefas-api-${{ github.sha }}.tar
+          cp -r PortalTarefas.Frontend/dist artifacts/frontend-dist
+
+      - name: Publicar artefatos
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: portaltarefas-${{ github.sha }}
+          path: |
+            artifacts/
+            PortalTarefas.Tests/TestResults/results.trx
+          if-no-files-found: error

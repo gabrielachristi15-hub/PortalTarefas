@@ -1,0 +1,23 @@
+@model PortalTarefas.Web.Models.Tarefa
+
+<div class="list-group-item d-flex justify-content-between align-items-center">
+    <div>
+        <strong>@Model.Titulo</strong>
+        <p class="mb-1">@Model.Descricao</p>
+
+        @if (Model.Concluida)
+        {
+            <span class="badge bg-success">Concluída</span>
+        }
+        else
+        {
+            <span class="badge bg-warning text-dark">Pendente</span>
+        }
+    </div>
+
+    <a asp-action="Details"
+       asp-route-id="@Model.Id"
+       class="btn btn-sm btn-outline-primary">
+        Detalhes
+    </a>
+</div>
